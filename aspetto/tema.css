@@ -268,3 +268,17 @@ html[data-neve="si"] .eroe .wk-top .k:last-child{padding:4px 12px;border-radius:
 html[data-neve="si"] .eroe .wd.on::before{background:linear-gradient(color-mix(in srgb,var(--viola) 34%,transparent),color-mix(in srgb,var(--viola) 34%,transparent)),color-mix(in srgb,#fff 55%,transparent)}
 html:root[data-neve="si"][data-tema]{--sf:22px}
 html[data-neve="si"] #view .empty{background:color-mix(in srgb,#fff 72%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-radius:16px;box-shadow:inset 0 0 0 1px rgba(16,18,28,.06)}
+/* neve: scritte piccole sopra la foto sempre leggibili (Lore, 2026-12-19): pillole di vetro latte, testo scuro */
+html[data-neve="si"]{--mute:#3B3E49;--dim:#555966}
+html[data-neve="si"] .eroe .wdays>span,html[data-neve="si"] .eroe .wleg,html[data-neve="si"] .eroe .wk-m,html[data-neve="si"] .fday,html[data-neve="si"] #hdDate,html[data-neve="si"] .tools>.note,html[data-neve="si"] .eroe .wk-top .k:first-child{
+ background:color-mix(in srgb,#fff 78%,transparent);backdrop-filter:blur(14px) saturate(120%);-webkit-backdrop-filter:blur(14px) saturate(120%);
+ box-shadow:inset 0 0 0 1px rgba(16,18,28,.07);border-radius:99px;padding:3px 11px;color:var(--ink);text-shadow:none;width:fit-content}
+html[data-neve="si"] .eroe .wdays>span{justify-self:center;font-weight:600}
+html[data-neve="si"] .eroe .wdays>span.on{background:color-mix(in srgb,var(--viola) 22%,#fff 70%);color:var(--ink)}
+html[data-neve="si"] .eroe .wleg{display:flex;gap:14px;align-items:center;padding:4px 12px;font-weight:500}
+html[data-neve="si"] .eroe .wleg *{color:var(--ink)}
+html[data-neve="si"] .eroe .wk-m{justify-self:end;align-self:start;height:fit-content}
+html[data-neve="si"] .fday{font-weight:600;letter-spacing:.08em}
+html[data-neve="si"] #hdDate{color:var(--ink);font-weight:500}
+html[data-neve="si"] .tools>.note{font-weight:500}
+html[data-neve="si"] .eroe .wk-top .k:first-child{white-space:nowrap}
