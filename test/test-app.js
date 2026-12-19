@@ -28,8 +28,8 @@ try{
  ok("sessione: oro da W a M5",$$("[data-ctf]").map(b=>b.dataset.ctf).join()==="W,D,H4,H1,M15,M5");
  ok("sessione: giorno di oggi",$("#sesDate").value===kOggi);
  ok("sessione vuota oggi: messaggio",/La sessione è vuota/.test($("#feed").textContent));
- ok("sessione: striscia della settimana in cima, da lunedì a venerdì",$(".sside .blk")===$("#sReso")&&$$("#sReso .wd").length>=5&&/lun \d/.test($("#sReso .wdays").textContent)&&/mese/.test($("#sReso").textContent),$("#sReso")&&$("#sReso").textContent);
- ok("sessione: oggi vuoto = trattino, giorno di oggi evidenziato",/oggi —/.test($("#sReso").textContent)&&$$("#sReso .wd.on").length===1,$("#sReso").textContent);
+ ok("sessione: striscia della settimana in cima, da lunedì a venerdì",($(".sside .blk")===$("#sReso")||!!$(".tit+#sReso.eroe"))&&$$("#sReso .wd").length>=5&&/lun \d/.test($("#sReso .wdays").textContent)&&/mese/.test($("#sReso").textContent),$("#sReso")&&$("#sReso").textContent);
+ ok("sessione: oggi vuoto = trattino, giorno di oggi evidenziato",/oggi —/.test($("#sReso").textContent)&&([0,6].includes(new Date().getDay())?$$("#sReso .wd.on").length<=1:$$("#sReso .wd.on").length===1),$("#sReso").textContent);
  await clk($("#cInvia"));ok("sessione: nota vuota non parte",/Scrivi cosa vedi/.test($("#toast").textContent));
  await clk($('[data-ctf="H4"]'));await clk($('[data-cb="up"]'));
  ok("sessione: time frame e bias scelti",$('[data-ctf="H4"]').classList.contains("on")&&$('[data-cb="up"]').classList.contains("on"));
