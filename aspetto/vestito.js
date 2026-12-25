@@ -15,7 +15,7 @@ function applica(){const t=TEMI[ST.tema]?ST.tema:"carbone";H.dataset.tema=t;H.da
   const y=H.style;y.setProperty("--foto",u?`url("${u}")`:"none");const terra=["montagne","vette","dune","nebbia"].includes(ST.sfondo);y.setProperty("--dove",terra?"50% 100%":"50% 38%");y.setProperty("--quanto",terra?"max(118vw,189vh) auto":"cover");y.setProperty("--viola",ST.accento);y.setProperty("--su",CHIARI.includes(ST.accento)?"#0B0714":"#fff");
   const pi=(100-ST.vetro)/100;y.setProperty("--pieno",(ST.sfondo==="neve"?.55+.45*pi:pi).toFixed(2));y.setProperty("--velo",u?(ST.buio/100).toFixed(2):"0")}
 applica();
-const IC={sessione:'<path d="M4 5h16M4 12h10M4 19h7"/><circle cx="18" cy="16" r="3"/>',calendario:'<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>',trade:'<path d="M7 4v4M7 16v4M17 3v5M17 15v5"/><rect x="5" y="8" width="4" height="8" rx="1"/><rect x="15" y="8" width="4" height="7" rx="1"/>',statistiche:'<path d="M4 19h16M7 16v-5M12 16V6M17 16v-8"/>'};
+const IC={sessione:'<path d="M4 5h16M4 12h10M4 19h7"/><circle cx="18" cy="16" r="3"/>',calendario:'<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>',trade:'<path d="M7 4v4M7 16v4M17 3v5M17 15v5"/><rect x="5" y="8" width="4" height="8" rx="1"/><rect x="15" y="8" width="4" height="7" rx="1"/>',trigger:'<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',statistiche:'<path d="M4 19h16M7 16v-5M12 16V6M17 16v-8"/>'};
 document.querySelectorAll("#nav a").forEach(a=>{a.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">${IC[a.dataset.v]}</svg><span>${a.textContent}</span>`});
 /* pannello Aspetto, nell'ingranaggio */
 const pop=document.getElementById("pop"),box=document.createElement("div");box.className="antset";
@@ -39,7 +39,7 @@ let y0=0;addEventListener("scroll",()=>{y0=scrollY},{passive:true});
 function vesti(){
   if(!V.firstElementChild||V.querySelector(".tit"))return;
   const v=(location.hash||"#sessione").slice(1),h=new Date().getHours();
-  const nome={calendario:"Calendario",trade:"I miei trade",statistiche:"Statistiche"}[v]||(h<13?"Buongiorno, Lore":h<18?"Buon pomeriggio, Lore":"Buonasera, Lore");
+  const nome={calendario:"Calendario",trade:"I miei trade",trigger:"I miei trigger",statistiche:"Statistiche"}[v]||(h<13?"Buongiorno, Lore":h<18?"Buon pomeriggio, Lore":"Buonasera, Lore");
   const t=document.createElement("div");t.className="tit";t.innerHTML=`<h2>${nome}</h2>`;
   const ses=V.querySelector(".sesbar"),r=V.querySelector("#sReso"),tr=V.querySelector("#tReso");
   V.prepend(t);if(ses)t.append(ses);

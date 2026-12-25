@@ -131,6 +131,18 @@ function coppiaTable(T){const g={};closedOf(T,"fx").forEach(t=>{(g[t.c||""]=g[t.
 function filtraC(N,T,c){return c==null?[N,T]:[N.filter(n=>n.s!=="fx"||delC(n,c)),T.filter(t=>t.s!=="fx"||t.c===c)]}
 const conChecklist=(T,s)=>closedOf(T,s).filter(t=>(t.check||[]).some(Boolean)).length;
 
-const L={giorniSettimana,resoconto,normCoppia,coppie,coppiaTable,filtraC,parseOra,pianoTable,accordo,mediana,pazienza,inFinestra,finestre,costanza,PAROLE,parole,haParola,testoTrade,prove,conChecklist,TFS,BIAS,rowToN,nToRow,flusso,giorni,lettura,allineamento,sicTable,esportaMd,pad,dk,esc,pct,fmtD,STRAT,STATI,SK,CONF_BASE,SESS,SESSOPT,sessFor,mm,sessState,rowToT,tToRow,sortT,tvImg,allConf,closedOf,stats,splitBy,confTable,checkTable,statoTable,curve,serieP,weekOf,parseRR,fmtRR,livelli,esitoDa,rDaEsito,tipoEsito,livelli2,esito2};
+/* ===== RACCOLTA TRIGGER (Lore, 2026-12-25): quello che vedo sul grafico, staccato dai trade ===== */
+/* il trigger: nome, punti in ordine, tipi di entrata {k:lettera, t:nome} */
+function rowToG(r){return{id:r.id,nome:r.nome||"",punti:(r.punti||[]).map(String),tipi:(r.varianti||[]).map(v=>({k:String(v.k),t:String(v.t||"")}))}}
+function gToRow(g){const o={nome:g.nome.trim(),punti:g.punti,varianti:g.tipi};if(g.id)o.id=g.id;return o}
+/* un'osservazione: giorno, ora, testo, immagini, lettera del tipo (null = non ancora segnato) */
+function rowToO(r){return{id:r.id,d:r.data,ora:r.ora||"",fine:r.ora_fine||"",txt:r.testo||"",imgs:r.immagini||[],tipo:r.tipo||null,esito:r.esito||null,max:r.rr_max==null?null:+r.rr_max}}
+function oToRow(o){const x={data:o.d,ora:o.ora||null,ora_fine:o.fine||null,testo:o.txt||"",immagini:o.imgs||[],tipo:o.tipo||null,esito:o.esito||null,rr_max:o.max==null?null:o.max};if(o.id)x.id=o.id;return x}
+const sortO=O=>O.sort((a,b)=>(a.d+(a.ora||"")).localeCompare(b.d+(b.ora||"")));
+/* la prossima lettera libera: mai una già usata da un'osservazione, anche se il tipo non c'è più */
+function letteraLibera(tipi,O){const u=new Set([...tipi.map(x=>x.k),...(O||[]).map(o=>o.tipo)]);for(let i=0;i<26;i++){const k=String.fromCharCode(65+i);if(!u.has(k))return k}return null}
+/* filtro: "" = tutte, "-" = senza tipo, altrimenti la lettera */
+const filtraO=(O,f)=>f===""?O:O.filter(o=>f==="-"?!o.tipo:o.tipo===f);
+const L={rowToG,gToRow,rowToO,oToRow,sortO,letteraLibera,filtraO,giorniSettimana,resoconto,normCoppia,coppie,coppiaTable,filtraC,parseOra,pianoTable,accordo,mediana,pazienza,inFinestra,finestre,costanza,PAROLE,parole,haParola,testoTrade,prove,conChecklist,TFS,BIAS,rowToN,nToRow,flusso,giorni,lettura,allineamento,sicTable,esportaMd,pad,dk,esc,pct,fmtD,STRAT,STATI,SK,CONF_BASE,SESS,SESSOPT,sessFor,mm,sessState,rowToT,tToRow,sortT,tvImg,allConf,closedOf,stats,splitBy,confTable,checkTable,statoTable,curve,serieP,weekOf,parseRR,fmtRR,livelli,esitoDa,rDaEsito,tipoEsito,livelli2,esito2};
 if(typeof module!=="undefined"&&module.exports)module.exports=L;else root.JL=L;
 })(typeof window!=="undefined"?window:globalThis);

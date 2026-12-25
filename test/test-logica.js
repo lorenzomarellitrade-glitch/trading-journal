@@ -162,4 +162,14 @@ ok("coppia: normalizza",L.normCoppia("eur/usd")==="EURUSD"&&L.normCoppia(" gbp j
  ok("settimana: i giorni dopo d restano vuoti",G[4].xau.n===0&&G[4].xau.sum===0);
  const G2=L.giorniSettimana(T,"2026-11-01");ok("settimana: a cavallo del mese parte lunedì 26 ottobre",G2[0].d==="2026-10-26"&&G2[5].xau.sum===3&&G2[6].d==="2026-11-01",G2.map(x=>x.d));
  const e=L.resoconto([],"xau","2026-11-12");ok("resoconto: vuoto senza NaN",e.giorno.n===0&&e.giorno.sum===0&&e.mese.sum===0);}
+// ---- raccolta trigger (2026-12-25)
+{const g=L.rowToG({id:"g",nome:"Mio",punti:["uno"],varianti:[{k:"A",t:"x"},{k:"B",t:"y"}]});
+ ok("raccolta: trigger va e torna dall'archivio",JSON.stringify(L.gToRow(g))===JSON.stringify({nome:"Mio",punti:["uno"],varianti:[{k:"A",t:"x"},{k:"B",t:"y"}],id:"g"}),L.gToRow(g));
+ const o=L.rowToO({id:"o",data:"2026-12-24",ora:null,testo:null,immagini:null,tipo:null});ok("raccolta: riga vuota senza null in giro",o.txt===""&&o.ora===""&&o.imgs.length===0&&o.tipo===null,o);
+ {const r=L.oToRow({id:"o",d:"2026-12-24",ora:"09:15",fine:"09:40",txt:"",imgs:[],tipo:"A",esito:"no"}),z=L.rowToO(r);ok("raccolta: fascia ed esito, andata e ritorno",r.ora_fine==="09:40"&&r.esito==="no"&&z.fine==="09:40"&&z.esito==="no"&&L.oToRow({d:"2026-12-24"}).ora_fine===null&&L.oToRow({d:"2026-12-24"}).esito===null);}
+ ok("raccolta: osservazione verso l'archivio, senza id se è nuova",!("id" in L.oToRow({id:null,d:"2026-12-24",ora:"",txt:"a",imgs:["p"],tipo:"A"}))&&L.oToRow({d:"2026-12-24",ora:"",txt:"",imgs:[],tipo:null}).ora===null);
+ const O=[{id:1,d:"2026-12-24",ora:"10:00",tipo:"A"},{id:2,d:"2026-12-23",ora:"18:00",tipo:null},{id:3,d:"2026-12-24",ora:"09:00",tipo:"D"}];
+ ok("raccolta: in ordine di giorno e ora",L.sortO(O.slice()).map(x=>x.id).join()==="2,3,1");
+ ok("raccolta: filtri tutti, tipo, senza tipo",L.filtraO(O,"").length===3&&L.filtraO(O,"A").length===1&&L.filtraO(O,"-")[0].id===2&&L.filtraO(O,"B").length===0);
+ ok("raccolta: la prossima lettera salta quelle già usate",L.letteraLibera(g.tipi,[])==="C"&&L.letteraLibera([],[])==="A"&&L.letteraLibera(g.tipi,[{tipo:"C"}])==="D"&&L.letteraLibera([{k:"A"},{k:"C"}],[])==="B");}
 console.log((f?"FALLITI ":"TUTTI OK ")+(n-f)+"/"+n);process.exit(f?1:0);

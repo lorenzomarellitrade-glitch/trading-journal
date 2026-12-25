@@ -222,6 +222,79 @@ try{
  await clk($('[data-stc="GBPUSD"]'));ok("coppia: filtro sulla coppia",$('[data-stc="GBPUSD"]').classList.contains("on")&&/GBPUSD · \d+ trade chiusi/.test($("#view").textContent)&&!/Le tue coppie/.test($("#view").textContent));
  await clk($('[data-stc=""]'));
  ok("statistiche: passa a forex, senza finestre",$('[data-st="fx"]').classList.contains("on")&&!/Le tue finestre/.test($("#view").textContent)&&/AOI/.test($("#view").textContent));
+ // ---- RACCOLTA TRIGGER (2026-12-25): una chat staccata dai trade
+ {const nT=JSON.stringify(window.__rows),nN=JSON.stringify(window.__note),oss=()=>window.__oss,ult=()=>window.__oss[window.__oss.length-1],tolti=()=>window.__W.filter(x=>x[0]==="remove").flatMap(x=>x[1]);
+  const foto=async()=>{const c=document.createElement("canvas");c.width=c.height=4;const b=await new Promise(r=>c.toBlob(r)),dt=new DataTransfer();dt.items.add(new File([b],"p.png",{type:"image/png"}));const e=new Event("paste",{bubbles:true});Object.defineProperty(e,"clipboardData",{value:dt});document.dispatchEvent(e);await W(60)};
+  const tipo=async n=>{await clk($("[data-onew]"));await typ("#oNome",n);await clk($("[data-onok]"));await W(60)};
+  const inv=async()=>{if(!$("#oOra").value)await typ("#oOra","9:00");await clk($("#oInvia"))};
+  await go("#trigger");ok("raccolta: sezione nel menu, vuota, con la chat",$('#nav a[data-v="trigger"]').classList.contains("on")&&/Ancora niente/.test($("#view").textContent)&&!!$("#oComp"));
+  await clk($("#oInvia"));ok("raccolta: vuota non si invia",!oss().length&&/Incolla uno screenshot/.test($("#toast").textContent));
+  await tipo("Primo");await tipo("Secondo");ok("raccolta: i tipi nuovi prendono A e B e si selezionano",window.__trigger.length===1&&window.__trigger[0].varianti.map(v=>v.k+v.t).join()==="APrimo,BSecondo"&&$('[data-ot="B"]').classList.contains("on"));
+  await tipo("primo ");ok("raccolta: stesso nome, nessun doppione",window.__trigger[0].varianti.length===2&&$('[data-ot="A"]').classList.contains("on"));
+  await foto();await foto();await typ("#oTxt","potrei entrare di qua");await inv();await W(150);
+  ok("raccolta: due screenshot, testo e tipo salvati",oss().length===1&&ult().immagini.length===2&&ult().testo==="potrei entrare di qua"&&ult().tipo==="A"&&!!ult().ora,JSON.stringify(ult()));
+  ok("raccolta: scheda nella chat e campo pulito",$$("#oFeed .ncard").length===1&&$$("#oFeed .shot").length===2&&$("#oTxt").value===""&&!$("[data-ot].on"));
+  await foto();await inv();await W(150);ok("raccolta: solo screenshot, senza tipo",oss().length===2&&ult().tipo===null&&ult().testo==="");
+  await typ("#oOra","25");await typ("#oTxt","x");await inv();ok("raccolta: orario sbagliato fermato, testo conservato",oss().length===2&&$("#oTxt").value==="x");
+  {const d=$("#oData");d.value="2026-10-05";d.dispatchEvent(new Event("change",{bubbles:true}));await W(60)}await typ("#oOra","9:15");await inv();await W(120);
+  ok("raccolta: giorno e ora passati, prima in ordine",ult().data==="2026-10-05"&&ult().ora==="09:15"&&$("#oFeed .ncard p").textContent==="x",JSON.stringify(ult()));
+  {const id=oss()[1].id;await clk($(`[data-otag="${id}"]`));await clk($('[data-oset="B"]'));await W(80);ok("raccolta: tipo cambiato dall'etichetta",oss()[1].tipo==="B"&&oss()[1].immagini.length===1);}
+  await clk($('[data-of="B"]'));ok("raccolta: filtro B",$$("#oFeed .ncard").length===1);await clk($('[data-of="-"]'));ok("raccolta: filtro senza tipo",$$("#oFeed .ncard").length===1&&/x/.test($("#oFeed").textContent));
+  await clk($('[data-of="A"]'));await typ("#oTxt","altra");await inv();await W(120);ok("raccolta: inviata con un filtro diverso, si vede lo stesso",$$("#oFeed .ncard").length===4);
+  // fascia oraria e com'è andata
+  {const n=oss().length;await typ("#oTxt","fascia");await clk($("#oInvia"));ok("raccolta: senza ora non si invia, il testo resta",oss().length===n&&/da che ora a che ora/.test($("#toast").textContent)&&$("#oTxt").value==="fascia");
+   await typ("#oOra","915");await typ("#oFine","9:05");await clk($("#oInvia"));ok("raccolta: fascia al contrario fermata",oss().length===n&&/finisce prima/.test($("#toast").textContent));
+   await typ("#oFine","99");await clk($("#oInvia"));ok("raccolta: fine sbagliata fermata",oss().length===n&&/non valido/.test($("#toast").textContent));
+   await typ("#oFine","940");await clk($('[data-oe="no"]'));ok("raccolta: scegliere l'esito non perde gli orari",$("#oOra").value==="915"&&$("#oFine").value==="940"&&$('[data-oe="no"]').classList.contains("on"));
+   await clk($("#oInvia"));await W(120);const x=ult(),el=()=>$(`[data-o="${x.id}"]`);ok("raccolta: fascia ed esito salvati e in vista",x.ora==="09:15"&&x.ora_fine==="09:40"&&x.esito==="no"&&/09:15.*09:40/.test(el().textContent)&&/1:2 no/.test(el().textContent)&&!$("[data-oe].on")&&$("#oOra").value===""&&$("#oFine").value==="",JSON.stringify(x));
+   await clk($(`[data-oedit="${x.id}"]`));ok("raccolta: modifica riporta fascia ed esito",$("#oOra").value==="09:15"&&$("#oFine").value==="09:40"&&$('[data-oe="no"]').classList.contains("on"));
+   await clk($('[data-oe="si"]'));await clk($("#oInvia"));await W(120);ok("raccolta: esito corretto",oss().find(y=>y.id===x.id).esito==="si"&&oss().find(y=>y.id===x.id).ora_fine==="09:40"&&oss().length===n+1);
+   await clk($(`[data-oedit="${x.id}"]`));await clk($('[data-oe="si"]'));await typ("#oFine","");await clk($("#oInvia"));await W(120);const y=oss().find(z=>z.id===x.id);ok("raccolta: esito e fine si possono togliere",y.esito===null&&y.ora_fine===null&&y.ora==="09:15");}
+  {const n=oss().length;await typ("#oTxt","rr");await typ("#oOra","10");await typ("#oMax","tanto");await clk($("#oInvia"));ok("raccolta: RR massimo scritto male fermato",oss().length===n&&/RR massimo non valido/.test($("#toast").textContent));
+   await typ("#oMax","1:4,5");await clk($('[data-oe="no"]'));await clk($("#oInvia"));ok("raccolta: 1:2 no con massimo 1:4,5 fermato",oss().length===n&&/Correggi/.test($("#toast").textContent)&&$("#oMax").value==="1:4,5");
+   await clk($('[data-oe="no"]'));await clk($("#oInvia"));await W(120);const x=ult();ok("raccolta: dal massimo si capisce che 1:2 è raggiunto",x.rr_max===4.5&&x.esito==="si"&&/1:2 sì · max 1:4,5/.test($(`[data-o="${x.id}"]`).textContent)&&$("#oMax").value==="",JSON.stringify(x));
+   await clk($(`[data-oedit="${x.id}"]`));ok("raccolta: modifica riporta l'RR massimo",$("#oMax").value==="1:4,5"&&$('[data-oe="si"]').classList.contains("on"));await typ("#oMax","1,5");ok("raccolta: il sì/no segue il massimo mentre scrivo",$('[data-oe="no"]').classList.contains("on")&&!$('[data-oe="si"]').classList.contains("on"));await clk($("#oInvia"));await W(120);const y=oss().find(z=>z.id===x.id);ok("raccolta: massimo sotto 1:2 = non raggiunto",y.rr_max===1.5&&y.esito==="no");
+   await typ("#oTxt","giusto due");await typ("#oOra","11");await typ("#oMax","1:2");await clk($("#oInvia"));await W(120);ok("raccolta: massimo 1:2 esatto = raggiunto",ult().esito==="si"&&ult().rr_max===2);
+   await clk($(`[data-oedit="${y.id}"]`));await typ("#oMax","");await clk($("#oInvia"));await W(120);const z=oss().find(q=>q.id===x.id);ok("raccolta: tolto il massimo, il sì/no ricavato non resta",z.rr_max===null&&z.esito===null,JSON.stringify(z));}
+  {const n=oss().length;await typ("#oTxt","rr rete");await typ("#oOra","12");await typ("#oMax","1:4");window.__FAILUP=true;await foto();await clk($("#oInvia"));await W(150);window.__FAILUP=false;await typ("#oMax","");await clk($("#oInvia"));await W(150);
+   ok("raccolta: massimo tolto dopo uno screenshot fallito, niente sì rimasto",oss().length===n+1&&ult().rr_max===null&&ult().esito===null&&ult().immagini.length===1,JSON.stringify(ult()));
+   const a=ult(),b=oss()[0],R=id=>oss().find(q=>q.id===id);await clk($(`[data-oedit="${a.id}"]`));await typ("#oFine","12:30");await clk($(`[data-oedit="${b.id}"]`));ok("raccolta: orari cambiati e non salvati, modifica non li butta",$("#oFine").value==="12:30"&&/Prima salva/.test($("#toast").textContent));
+   Object.assign(R(a.id),{rr_max:7,esito:"si",testo:"dal Mac"});await clk($("#oInvia"));await W(120);ok("raccolta: due pagine aperte, si scrive solo quello che ho cambiato",R(a.id).rr_max===7&&R(a.id).esito==="si"&&R(a.id).testo==="dal Mac"&&R(a.id).ora_fine==="12:30"&&R(a.id).immagini.length===1,JSON.stringify(R(a.id)));
+   Object.assign(R(a.id),{ora_fine:"12:45"});await clk($(`[data-oedit="${a.id}"]`));ok("raccolta: modifica parte dalla versione più nuova",$("#oFine").value==="12:45"&&$("#oMax").value==="1:7");await clk($("#oAnnulla"));
+   await typ("#oOra","8");await clk($(`[data-oedit="${a.id}"]`));ok("raccolta: bozza con solo gli orari non si perde",$("#oOra").value==="8"&&/Prima invia/.test($("#toast").textContent));await typ("#oOra","");
+   await typ("#oTxt","senza ora");await clk($("[data-onew]"));await clk($("#oInvia"));ok("raccolta: senza ora con nuovo tipo aperto, porta al campo ora",document.activeElement===$("#oOra")&&$("#oTxt").value==="senza ora");await typ("#oTxt","")}
+  // rete che cade
+  {const n=oss().length;window.__FAILUP=true;await foto();await typ("#oTxt","rete");await inv();await W(150);ok("raccolta: screenshot fallito, resta lì da riprovare",oss().length===n+1&&/non sono entrati/.test($("#toast").textContent)&&$$("#oComp .cth").length===1);
+   window.__FAILUP=false;await inv();await W(150);ok("raccolta: riprovo, una riga sola con lo screenshot",oss().length===n+1&&ult().immagini.length===1&&!$("#oComp .cth"));
+   window.__FAIL=true;await typ("#oTxt","non va");await inv();await W(120);window.__FAIL=false;ok("raccolta: salvataggio fallito, il testo resta",oss().length===n+1&&$("#oTxt").value==="non va");await typ("#oTxt","");await typ("#oOra","")}
+  // modifica: togliere uno screenshot e cambiare testo
+  {const o=oss()[0],via=o.immagini[0];await clk($(`[data-oedit="${o.id}"]`));ok("raccolta: modifica carica tutto",$("#oTxt").value==="potrei entrare di qua"&&$$("#oComp .cth").length===2&&$('[data-ot="A"]').classList.contains("on"));
+   await clk($("[data-ormk]"));await typ("#oTxt","cambiato");await inv();await W(150);const x=oss().find(y=>y.id===o.id);ok("raccolta: modificata, tolto solo quello screenshot",x.testo==="cambiato"&&x.immagini.length===1&&!x.immagini.includes(via)&&tolti().includes(via)&&!tolti().includes(x.immagini[0]),JSON.stringify(x));}
+  // nomi dei tipi e punti
+  await clk($("[data-ed]"));ok("raccolta: un tipo usato non si può togliere",!$("[data-edx]"));await tipo("Terzo");await typ('[data-edt="0"]',"Rinominato");await typ("#edP","uno\n\ndue");await clk($("[data-edok]"));await W(80);
+  ok("raccolta: rinomina, punti, e il tipo aggiunto nel frattempo resta",window.__trigger[0].varianti.map(v=>v.k+v.t).join()==="ARinominato,BSecondo,CTerzo"&&window.__trigger[0].punti.join()==="uno,due"&&/A · Rinominato/.test($("#oFeed").textContent),JSON.stringify(window.__trigger[0]));
+  // casi trovati dal revisore
+  {const d=$("#oData"),n=oss().length;d.focus();d.value="2026-10-01";d.dispatchEvent(new Event("change",{bubbles:true}));await W(40);ok("raccolta: scrivere la data non sposta il cursore",$("#oData")===d&&document.activeElement===d);
+   d.value="2026-10-11";d.dispatchEvent(new Event("change",{bubbles:true}));await typ("#oTxt","primo testo");window.__FAILUP=true;await foto();await inv();await W(150);
+   await typ("#oTxt","testo corretto");await clk($('[data-ot="B"]'));window.__FAILUP=false;await inv();await W(150);const x=ult();
+   ok("raccolta: corretto prima di riprovare, si salva la correzione",oss().length===n+1&&x.data==="2026-10-11"&&x.testo==="testo corretto"&&x.tipo==="B"&&x.immagini.length===1,JSON.stringify(x));
+   await typ("#oTxt","uno");await foto();await typ("#oOra","9:00");$("#oInvia").click();await foto();await W(200);ok("raccolta: incollato durante il salvataggio, resta pronto per il prossimo",ult().testo==="uno"&&ult().immagini.length===1&&$$("#oComp .cth").length===1&&$("#oTxt").value==="");
+   await clk($(`[data-oedit="${x.id}"]`));ok("raccolta: modifica non butta la bozza",$$("#oComp .cth").length===1&&/Prima invia/.test($("#toast").textContent));await clk($("[data-ormp]"));
+   await clk($(`[data-oedit="${x.id}"]`));await clk($(`[data-otag="${x.id}"]`));await clk($('[data-oset="A"]'));await inv();await W(100);ok("raccolta: tipo cambiato dall'etichetta durante la modifica, resta",oss().find(y=>y.id===x.id).tipo==="A");}
+  // Mac e telefono aperti insieme
+  {window.__trigger[0]={...window.__trigger[0],varianti:[...window.__trigger[0].varianti,{k:"D",t:"dal telefono"}]};const o=oss()[1];o.immagini=[...o.immagini,"altrove.png"];
+   await tipo("dal Mac");ok("raccolta: due pagine aperte, i tipi non si sovrascrivono",window.__trigger[0].varianti.map(v=>v.k+v.t).slice(-2).join()==="Ddal telefono,Edal Mac",JSON.stringify(window.__trigger[0].varianti));
+   await clk($(`[data-otag="${o.id}"]`));await clk($('[data-oset="C"]'));ok("raccolta: l'etichetta cambia solo il tipo",oss().find(y=>y.id===o.id).tipo==="C"&&oss().find(y=>y.id===o.id).immagini.includes("altrove.png"));
+   await clk($("[data-ed]"));await clk($$("[data-edx]").pop());await clk($("[data-edok]"));await W(60);ok("raccolta: tolto un tipo mai usato, non resta scelto di nascosto",!window.__trigger[0].varianti.some(v=>v.k==="E")&&!$("[data-ot].on"));}
+  // posizione e bozza
+  await typ("#oTxt","bozza");await go("#trade");await go("#trigger");ok("raccolta: la bozza resta se cambio sezione",$("#oTxt").value==="bozza");await typ("#oTxt","");
+  // elimina
+  {const n=oss().length,o=oss()[0],im=o.immagini[0];await clk($(`[data-odel="${o.id}"]`));await clk($(`[data-odel="${o.id}"]`));ok("raccolta: il doppio clic non elimina, chiede conferma",oss().length===n);await W(600);await clk($(`[data-odel="${o.id}"]`));await W(80);ok("raccolta: eliminata con il suo screenshot, le altre restano",oss().length===n-1&&!oss().some(x=>x.id===o.id)&&tolti().includes(im));}
+  ok("raccolta: trade e diario mai toccati",JSON.stringify(window.__rows)===nT&&JSON.stringify(window.__note)===nN);
+  // il trigger non sta più nei trade
+  await clk($("#newBtn"));ok("scheda trade: niente trigger",!/Trigger di entrata|screenshot M1/i.test($("#sheet").textContent));
+  {const n=window.__rows.length;if($('[data-fs="xau"]'))await clk($('[data-fs="xau"]'));window.__FAILUP=true;await foto();await clk($("#saveSheet"));await W(150);ok("scheda trade: screenshot fallito, resta aperta",!$("#sheet").hidden&&window.__rows.length===n+1);window.__FAILUP=false;await clk($("#saveSheet"));await W(150);ok("scheda trade: riprovo, nessun doppione",$("#sheet").hidden&&window.__rows.length===n+1&&window.__rows[n].immagini.length===1);}
+  await go("#statistiche");ok("statistiche: niente trigger",!/Trigger ·/.test($("#view").textContent));}
  // ---- IMPOSTAZIONI
  await clk($("#gearBtn"));ok("impostazioni: stato archivio e mail",/collegato/.test($("#syncSt").textContent)&&/test@test.it/.test($("#who").textContent));
  await clk($('#pop [data-pal="verde"]'));ok("impostazioni: verde toglie data-pal",!document.documentElement.hasAttribute("data-pal"));

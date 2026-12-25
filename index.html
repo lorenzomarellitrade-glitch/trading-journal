@@ -439,6 +439,13 @@ body::before{animation:fiamma 9s ease-in-out infinite}
 .hb{position:relative}.hb .hbx{grid-column:2/-1;font-style:normal;font-size:11px;color:var(--mute);font-family:var(--m);margin-top:-4px}
 /* la scelta Mono/Verde non serve più: una sola palette */
 #pop>.lab:first-child,#pop>.lab:first-child+.seg{display:none}
+/* raccolta trigger (Lore, 2026-12-25) */
+.let,.steps li i.let{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:8px;background:var(--acc-soft);color:var(--ink);font-weight:700;font-size:12px;font-style:normal;flex:none}
+.oes{font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid currentColor;color:var(--mute)}.oes.no{border-style:dashed}
+.otag{border:0;cursor:pointer;text-align:left;color:var(--mute)}.oscelta{margin:8px 0 4px}.onome{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip small{font-size:11px;opacity:.65;margin-left:2px}#oNome{width:240px;font-size:13px;padding:5px 12px;border-radius:999px}
+.edt{display:flex;gap:8px;align-items:center;margin-top:8px}.edt input{flex:1;min-width:0;font-size:13.5px;padding:8px 10px}.edt button{width:26px;height:26px;border-radius:50%;color:var(--mute)}
+@media(max-width:640px){.onome{display:none}}
 </style>
 <link rel="stylesheet" href="aspetto/tema.css">
 </head>
@@ -455,7 +462,7 @@ body::before{animation:fiamma 9s ease-in-out infinite}
 <div class="app" id="app" hidden>
   <header class="hd">
     <h1>Journal</h1>
-    <nav class="nav" id="nav"><a href="#sessione" data-v="sessione">Sessione</a><a href="#calendario" data-v="calendario">Calendario</a><a href="#trade" data-v="trade">Trade</a><a href="#statistiche" data-v="statistiche">Statistiche</a></nav>
+    <nav class="nav" id="nav"><a href="#sessione" data-v="sessione">Sessione</a><a href="#calendario" data-v="calendario">Calendario</a><a href="#trade" data-v="trade">Trade</a><a href="#trigger" data-v="trigger">Trigger</a><a href="#statistiche" data-v="statistiche">Statistiche</a></nav>
     <div class="right"><span id="hdDate"></span><button class="cta" id="newBtn" type="button">+ Nuovo trade</button><button class="gear" id="gearBtn" type="button" aria-label="Impostazioni">⚙</button></div>
   </header>
   <main id="view"></main>

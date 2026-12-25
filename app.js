@@ -1,6 +1,6 @@
 // Journal di Lore: interfaccia + archivio su Supabase. La logica pura sta in logica.js (JL).
 (function(){
-const {giorniSettimana,resoconto,normCoppia,coppie,coppiaTable,filtraC,pad,dk,esc,pct,fmtD,STRAT,STATI,SK,SESSOPT,sessFor,mm,sessState,rowToT,tToRow,sortT,tvImg,allConf,closedOf,stats,confTable,checkTable,statoTable,curve,serieP,weekOf,parseRR,fmtRR,livelli,esitoDa,rDaEsito,tipoEsito,livelli2,esito2,TFS,BIAS,rowToN,nToRow,flusso,lettura,allineamento,sicTable,esportaMd,parseOra,pianoTable,accordo,pazienza,finestre,costanza,PAROLE,parole,prove,conChecklist}=window.JL;
+const {rowToG,gToRow,rowToO,oToRow,sortO,letteraLibera,filtraO,giorniSettimana,resoconto,normCoppia,coppie,coppiaTable,filtraC,pad,dk,esc,pct,fmtD,STRAT,STATI,SK,SESSOPT,sessFor,mm,sessState,rowToT,tToRow,sortT,tvImg,allConf,closedOf,stats,confTable,checkTable,statoTable,curve,serieP,weekOf,parseRR,fmtRR,livelli,esitoDa,rDaEsito,tipoEsito,livelli2,esito2,TFS,BIAS,rowToN,nToRow,flusso,lettura,allineamento,sicTable,esportaMd,parseOra,pianoTable,accordo,pazienza,finestre,costanza,PAROLE,parole,prove,conChecklist}=window.JL;
 const GG=["dom","lun","mar","mer","gio","ven","sab"], MESI=["gennaio","febbraio","marzo","aprile","maggio","giugno","luglio","agosto","settembre","ottobre","novembre","dicembre"];
 let today=new Date(),TK=dk(today);
 const num=v=>v!=null&&v!==""&&isFinite(v);
@@ -14,13 +14,15 @@ const $=id=>document.getElementById(id);
 /* ===== ARCHIVIO (Supabase) ===== */
 const CFG=window.JOURNAL_CONFIG||{};
 const sb=(window.supabase&&CFG.url&&CFG.anonKey)?window.supabase.createClient(CFG.url,CFG.anonKey):null;
-const TAB="journal_trade", TABN="journal_nota", BUCKET="screenshot";
+const TAB="journal_trade", TABN="journal_nota", TABG="journal_trigger", TABO="journal_osservazione", BUCKET="screenshot";
 let N=[], T=[], USER=null, CONF=[], syncMsg="non collegato";
 // i link firmati scadono dopo un'ora: si riusano per 50 minuti, poi se ne chiede uno nuovo
 const urlCache={};
 async function urlFor(path){const c=urlCache[path];if(c&&c.scade>Date.now())return c.u;const {data,error}=await sb.storage.from(BUCKET).createSignedUrl(path,3600);if(error||!data)return"";urlCache[path]={u:data.signedUrl,scade:Date.now()+50*60000};return data.signedUrl}
 window.__urlFor=urlFor;
 async function loadAll(){const {data,error}=await sb.from(TAB).select("*").order("data").order("ora");if(error){syncMsg="errore di lettura: "+error.message;toast("Non riesco a leggere l'archivio.");return false}T=sortT(data.map(rowToT));CONF=allConf(T);
+  {const [rg,ro]=await Promise.all([sb.from(TABG).select("*").order("created_at"),sb.from(TABO).select("*").order("data").order("ora")]);
+   G=rg.error?null:rg.data.map(rowToG)[0]||null;O=ro.error?[]:sortO(ro.data.map(rowToO));errO=rg.error||ro.error?(rg.error||ro.error).message||"errore dell'archivio":""}
   const rn=await sb.from(TABN).select("*").order("data").order("ora");if(rn.error){N=[];syncMsg="trade letti, diario no: "+rn.error.message;toast("Il diario non si legge: manca la tabella journal_nota?");return true}
   N=rn.data.map(rowToN);syncMsg="collegato · "+T.length+" trade · "+N.length+" note";return true}
 async function saveN(n){const row=nToRow(n);const q=row.id?sb.from(TABN).update(row).eq("id",row.id):sb.from(TABN).insert(row);const {data,error}=await q.select().single();if(error){toast("Nota non salvata: "+error.message);return null}const x=rowToN(data);const i=N.findIndex(y=>y.id===x.id);i>=0?N[i]=x:N.push(x);return x}
@@ -40,6 +42,118 @@ const hbar=x=>`<div class="hb ${x.with.n<8?"dimmed":x.lift>10?"good":x.lift<-10?
 const fR=v=>(v>0?"+":"")+(+v).toFixed(1).replace(".",",");
 const nImg=t=>(t.imgs?t.imgs.length:0)+(t.tv?1:0);
 const firstImg=(t,cls)=>t.imgs&&t.imgs.length?`<div class="${cls}"><img alt="" data-path="${esc(t.imgs[0])}"></div>`:t.tv?`<div class="${cls}"><img alt="" src="${esc(tvImg(t.tv))}" onerror="this.parentNode.classList.add('none');this.remove()"><span class="tag">TradingView</span></div>`:`<div class="${cls} none"><span>nessuna immagine</span></div>`;
+
+/* ===== TRIGGER: una chat dove raccolgo quello che vedo sul grafico (Lore, 2026-12-25). Solo XAUUSD, non tocca i trade ===== */
+let O=[],G=null,errO="",oF="",oTag=null,oDel=null,oDelT=0,ed=null,P=null;
+const inTrig=()=>!!$("oComp");
+const nuovoP=()=>({txt:"",tipo:null,esito:null,max:"",ora:"",fine:"",d:TK,pending:[],drop:[],edit:null,base:null,salvato:null,daCollegare:[],nuovo:null,busy:false,nid:crypto.randomUUID()});
+/* gli screenshot incollati mentre sta salvando: vanno nel messaggio dopo */
+let coda=[];
+const sblocca=p=>{p.busy=false;P.pending.push(...coda.splice(0))};
+/* com'era la scheda quando l'ho aperta (o salvata l'ultima volta): serve a non buttare una bozza e a scrivere solo quello che è cambiato */
+const CAMPI=["txt","tipo","esito","max","ora","fine","d"],foto0=p=>Object.fromEntries(CAMPI.map(k=>[k,p[k]]));
+const diverso=(p,...k)=>k.some(x=>p[x]!==(p.base||{txt:"",tipo:null,esito:null,max:"",ora:"",fine:"",d:p.d})[x]);
+/* "1:2 raggiunto": vale l'RR massimo se c'è, altrimenti quello che ho premuto io. P.esito resta solo la scelta a mano */
+const daMax=t=>{const m=parseRR(t);return m==null||Number.isNaN(m)?null:m>=RRF?"si":"no"};
+const esitoP=p=>daMax(p.max)||p.esito;
+P=nuovoP();
+function resetP(){P.pending.forEach(b=>URL.revokeObjectURL(b.url));P=nuovoP()}
+const tipiG=()=>G?G.tipi:[];
+const nomeK=k=>(tipiG().find(v=>v.k===k)||{}).t||"";
+async function saveG(g){const row=gToRow(g);const q=row.id?sb.from(TABG).update(row).eq("id",row.id):sb.from(TABG).insert(row);const {data,error}=await q.select().single();if(error){toast("Non salvato: "+error.message);return false}G=rowToG(data);return true}
+/* l'id nasce qui: se la risposta si perde e si riprova, la riga resta una sola */
+async function saveO(o){const {data,error}=await sb.from(TABO).upsert(oToRow(o)).select().single();if(error){toast("Non salvato: "+error.message);return null}const x=rowToO(data),i=O.findIndex(y=>y.id===x.id);i>=0?O[i]=x:O.push(x);sortO(O);return x}
+async function leggiO(id){const {data,error}=await sb.from(TABO).select("*").eq("id",id).single();if(error||!data){toast("Non riesco a rileggere questa scheda: è stata eliminata altrove o manca la rete.");return null}return rowToO(data)}
+/* si rilegge prima di scrivere: Mac e telefono aperti insieme non si cancellano i tipi a vicenda */
+async function leggiG(){const {data,error}=await sb.from(TABG).select("*").order("created_at");if(error){toast("Non riesco a leggere i tipi: riprova.");return false}G=data.map(rowToG)[0]||null;return true}
+async function delO(o){const {error}=await sb.from(TABO).delete().eq("id",o.id);if(error){toast("Non cancellata: "+error.message);return false}if(o.imgs.length)await sb.storage.from(BUCKET).remove(o.imgs);O=O.filter(x=>x.id!==o.id);return true}
+/* un tipo nuovo prende la prossima lettera: D, E, F… */
+async function nuovoTipo(nome){nome=nome.trim();if(errO){toast("La raccolta non si legge: ricarica la pagina prima di aggiungere tipi.");return null}if(!nome){toast("Scrivi il nome del nuovo tipo.");return null}if(!await leggiG())return null;
+  const gia=tipiG().find(v=>v.t.trim().toLowerCase()===nome.toLowerCase());if(gia){toast("C'è già: è il tipo "+gia.k+".");return gia.k}
+  const k=letteraLibera(tipiG(),O);if(!k){toast("Lettere finite.");return null}
+  return await saveG({...(G||{nome:"Entrata",punti:[]}),tipi:[...tipiG(),{k,t:nome}]})?k:null}
+const cipsTipo=(att,sel)=>`${tipiG().map(v=>`<button type="button" class="chip ${sel===v.k?"on":""}" ${att}="${esc(v.k)}" title="${esc(v.t)}">${esc(v.k)}</button>`).join("")}`;
+/* misura fissa (Lore, 2026-12-25): 1:2 raggiunto prima dello stop, sì o no; e l'RR massimo toccato prima dello stop */
+const RRF=2,ESO=[["si","sì"],["no","no"]];
+const esitoTxt=o=>[o.esito?"1:2 "+ESO.find(e=>e[0]===o.esito)[1]:"",o.max?"max "+fmtRR(o.max):""].filter(Boolean).join(" · ");
+function cardO(o){const n=nomeK(o.tipo);
+  return`<div class="fe" data-o="${o.id}"><div class="fo">${esc(o.ora)}${o.fine?`<br>${esc(o.fine)}`:""}</div><div class="ncard"><div class="top"><button type="button" class="tfb otag ${o.tipo?"si":""}" data-otag="${o.id}" title="Cambia tipo">${o.tipo?`${esc(o.tipo)}${n?" · "+esc(n):""}`:"segna il tipo"}</button>${esitoTxt(o)?`<span class="oes ${o.esito||""}">${esc(esitoTxt(o))}</span>`:""}<span class="nact"><button type="button" data-oedit="${o.id}">modifica</button>${oDel===o.id?`<button type="button" class="danger" data-odel="${o.id}">sì, elimina</button>`:`<button type="button" data-odel="${o.id}">elimina</button>`}</span></div>${oTag===o.id?`<div class="crow oscelta">${cipsTipo("data-oset",o.tipo)}<button type="button" class="chip ${o.tipo?"":"on"}" data-oset="">nessuno</button></div>`:""}${o.txt?`<p>${esc(o.txt)}</p>`:""}${shots(o.imgs)}</div></div>`}
+function compO(){
+  const keep=P.edit?((O.find(o=>o.id===P.edit)||{}).imgs||[]).filter(p=>!P.drop.includes(p)):[];
+  const th=[...keep.map(p=>`<span class="cth"><img alt="" data-path="${esc(p)}"><button type="button" data-ormk="${esc(p)}" aria-label="Togli">×</button></span>`),...P.pending.map((b,i)=>`<span class="cth"><img alt="" src="${b.url}"><button type="button" data-ormp="${i}" aria-label="Togli">×</button></span>`)].join("");
+  const riga=P.nuovo!=null?`<span class="clab">nuovo tipo ${esc(letteraLibera(tipiG(),O)||"")}</span><input type="text" id="oNome" autocomplete="off" value="${esc(P.nuovo)}" placeholder="come lo chiami?"><button type="button" class="chip on" data-onok>aggiungi</button><button type="button" class="chip" data-onno>annulla</button>`
+   :`<span class="clab">tipo</span>${cipsTipo("data-ot",P.tipo)}<button type="button" class="chip" data-onew>＋ nuovo tipo</button>${P.tipo?`<span class="mini onome">${esc(nomeK(P.tipo))}</span>`:""}<span class="sep"></span><label class="cin">giorno<input type="date" id="oData" value="${esc(P.d)}"></label><label class="cin">dalle<input type="text" inputmode="numeric" autocomplete="off" class="cora" id="oOra" value="${esc(P.ora)}" placeholder="9:15"></label><label class="cin">alle<input type="text" inputmode="numeric" autocomplete="off" class="cora" id="oFine" value="${esc(P.fine)}" placeholder="9:40"></label>`;
+  const riga2=P.nuovo!=null?"":`<div class="crow"><span class="clab">1:2 raggiunto</span>${ESO.map(([k,n])=>`<button type="button" class="chip ${(P.esito||daMax(P.max))===k?"on":""}" data-oe="${k}">${n}</button>`).join("")}<span class="sep"></span><label class="cin">RR massimo<input type="text" autocomplete="off" class="cora" id="oMax" value="${esc(P.max)}" placeholder="1:4"></label></div>`;
+  const bott=P.salvato?`<button type="button" class="btn gh" id="oAnnulla">Annulla</button><button type="button" class="btn pri" id="oInvia">Salva e riprova</button>`:P.edit?`<button type="button" class="btn gh" id="oAnnulla">Annulla</button><button type="button" class="btn pri" id="oInvia">Salva</button>`:`<button type="button" class="btn pri" id="oInvia">Invia</button>`;
+  return`<div class="comp" id="oComp"><div class="cin2"><div class="box ${P.busy?"busy":""}">${P.salvato?`<div class="mini" style="margin-bottom:6px;color:var(--amber)">già salvato · mancano ${P.pending.length+P.daCollegare.length} screenshot: premi di nuovo per riprovare</div>`:P.edit?`<div class="mini" style="margin-bottom:6px">stai modificando</div>`:""}<div class="crow">${riga}</div>${riga2}<textarea id="oTxt" rows="2" placeholder="Cosa vedo, dove potrei entrare… (⌘V per lo screenshot)">${esc(P.txt)}</textarea><div class="cbot"><div class="cths">${th||`<span class="mini">⌘V incolla · trascina un'immagine · ⌘↵ invia</span>`}</div><div class="cbtn">${bott}</div></div></div></div></div>`}
+function latoTipi(){
+  if(ed)return`<section class="blk"><div class="lab"><span>Modifica</span></div>${ed.tipi.map((v,i)=>`<label class="edt"><i class="let">${esc(v.k)}</i><input type="text" data-edt="${i}" autocomplete="off" value="${esc(v.t)}">${O.some(o=>o.tipo===v.k)?"":`<button type="button" data-edx="${i}" aria-label="Togli il tipo ${esc(v.k)}">×</button>`}</label>`).join("")}
+   <label class="fl" style="margin-top:14px">il mio trigger, un punto per riga<textarea id="edP" rows="8">${esc(ed.punti)}</textarea></label><div class="cbtn" style="margin-top:12px"><button type="button" class="btn gh" data-edno>Annulla</button><button type="button" class="btn pri" data-edok>Salva</button></div></section>`;
+  return`<section class="blk"><div class="lab"><span>Tipi di entrata</span><span class="nact"><button type="button" data-ed>modifica</button></span></div><ol class="steps">${tipiG().map(v=>`<li><i class="let">${esc(v.k)}</i><span>${esc(v.t)}</span><small>${filtraO(O,v.k).length}</small></li>`).join("")||`<li><i></i><span class="mini">ancora nessuno: aggiungilo dalla chat</span></li>`}</ol></section>
+  ${G&&G.punti.length?`<section class="blk"><div class="lab"><span>${esc(G.nome)}</span></div><ol class="steps">${G.punti.map((p,i)=>`<li><i>${i+1}</i><span>${esc(p)}</span></li>`).join("")}</ol></section>`:""}`}
+function vTrig(){
+  if(oF&&oF!=="-"&&!tipiG().some(v=>v.k===oF))oF="";
+  const X=filtraO(O,oF),b=(v,n,t)=>`<button type="button" class="chip ${oF===v?"on":""}" data-of="${esc(v)}" title="${esc(t||"")}">${esc(n)} <small>${filtraO(O,v).length}</small></button>`;let g="";
+  const feed=X.map(o=>{const h=o.d!==g?`<div class="fday">${nomeGiorno(o.d)}${o.d.slice(0,4)!==TK.slice(0,4)?" "+o.d.slice(0,4):""}</div>`:"";g=o.d;return h+cardO(o)}).join("");
+  return`<div class="sesbar enter"><div class="pairs" id="oFil" style="margin:0">${b("","tutti")}${tipiG().map(v=>b(v.k,v.k,v.t)).join("")}${b("-","senza tipo")}</div></div>
+  <div class="slay enter"><div class="feed" id="oFeed">${errO?`<div class="empty"><b>La raccolta non si legge.</b>${esc(errO)}</div>`:feed||`<div class="empty"><b>${O.length?"Niente di questo tipo.":"Ancora niente."}</b>${O.length?"":"Incolla lo screenshot con ⌘V, scrivi cosa vedi e segna A, B o C. Se non lo sai ancora, lascialo senza tipo."}</div>`}</div><aside class="sside">${latoTipi()}</aside></div>${compO()}`}
+/* come in una chat si parte dal fondo, e ci si resta finché gli screenshot caricano o finché non scorro io */
+let fondo=false;
+const giu=()=>window.scrollTo(0,document.documentElement.scrollHeight);
+const inFondo=()=>{fondo=true;setTimeout(giu,60)};
+["wheel","touchmove","keydown","pointerdown"].forEach(e=>document.addEventListener(e,()=>{fondo=false},{passive:true,capture:true}));
+document.addEventListener("load",e=>{if(fondo&&inTrig()&&e.target.closest&&e.target.closest("#oFeed"))giu()},true);
+function redrawO(focus,fondo){if(!inTrig())return;const y=window.scrollY,gia=new Map([...document.querySelectorAll("#oFeed [data-big]")].map(a=>[a.dataset.big,a]));$("view").innerHTML=vTrig();
+  // gli screenshot già caricati si riusano: niente lampeggi e la pagina non salta
+  document.querySelectorAll("#oFeed [data-big]").forEach(a=>{const v=gia.get(a.dataset.big);if(v)a.replaceWith(v)});window.scrollTo(0,y);hydrateImgs();if(focus){const t=$(focus);if(t){t.focus({preventScroll:true});t.setSelectionRange(t.value.length,t.value.length)}}if(fondo)inFondo()}
+function addP(file){if(!file||!/^image\//.test(file.type))return;const b={blob:file,url:URL.createObjectURL(file)};if(P.busy){coda.push(b);toast("Sto salvando: questo screenshot va nel prossimo messaggio.");return}P.pending.push(b);redrawO("oTxt")}
+/* come nel diario: prima la riga, poi gli screenshot. Se uno non entra il testo resta lì e si riprova solo quello */
+async function inviaO(){
+  if(P.busy)return;const p=P,txt=p.txt.trim();
+  if(!p.salvato&&!p.edit&&!txt&&!p.pending.length){toast("Incolla uno screenshot o scrivi cosa vedi.");return}
+  const ora=parseOra(p.ora),fine=parseOra(p.fine);if(Number.isNaN(ora)||Number.isNaN(fine)){toast("Orario non valido: scrivilo tipo 9:15.");return}
+  if(!ora){toast("Scrivi da che ora a che ora si è formato, come lo leggi sul grafico.");p.nuovo=null;redrawO("oOra");return}
+  if(fine&&fine<ora){toast("La fascia finisce prima di iniziare: controlla gli orari.");return}
+  const max=parseRR(p.max);if(Number.isNaN(max)){toast("RR massimo non valido: scrivilo tipo 1:4.");return}
+  // l'RR massimo dice già se 1:2 è stato raggiunto
+  {const e=daMax(p.max);if(e&&p.esito&&p.esito!==e){toast(e==="si"?"RR massimo "+fmtRR(max)+": allora 1:2 è stato raggiunto. Correggi uno dei due.":"RR massimo "+fmtRR(max)+": allora 1:2 non è stato raggiunto. Correggi uno dei due.");return}}
+  p.busy=true;redrawO();let nuova=!p.edit;
+  try{
+    {const id=p.salvato||p.edit,b=id?await leggiO(id):null;if(id&&!b)return;
+      const mio={d:p.d,ora,fine,txt,tipo:p.tipo,esito:esitoP(p),max},o=b?{...b}:{id:p.nid,...mio};
+      // cambiata intanto dal telefono o dal Mac: si scrive solo quello che ho toccato qui (orari in coppia, esito e massimo in coppia)
+      if(b)[["d"],["txt"],["tipo"],["ora","fine"],["esito","max"]].forEach(g=>{if(diverso(p,...g))g.forEach(k=>{o[k]=mio[k]})});
+      const sv=await saveO({...o,imgs:(b?b.imgs:[]).filter(x=>!p.drop.includes(x))});if(!sv)return;p.salvato=sv.id;p.base=foto0(p);
+      if(p.drop.length){await sb.storage.from(BUCKET).remove(p.drop);p.drop=[]}}
+    const resta=[];for(let i=0;i<p.pending.length;i++){const x=await uploadImg("trigger-"+p.salvato,p.pending[i].blob,i);if(x){p.daCollegare.push(x);URL.revokeObjectURL(p.pending[i].url)}else resta.push(p.pending[i])}p.pending=resta;
+    if(p.daCollegare.length){const cur=O.find(o=>o.id===p.salvato);if(cur&&await saveO({...cur,imgs:[...cur.imgs,...p.daCollegare]}))p.daCollegare=[]}
+    if(p.pending.length||p.daCollegare.length){toast("Salvato, ma "+(p.pending.length+p.daCollegare.length)+" screenshot non sono entrati: premi di nuovo per riprovare.");return}
+    if(P===p){P=nuovoP();P.d=p.edit?TK:p.d}if(nuova&&oF&&oF!==(p.tipo||"-"))oF="";toast(p.edit?"Modificato.":"Salvato.");
+  }finally{sblocca(p);if(inTrig())redrawO(null,nuova&&P!==p&&P.d===TK)}
+}
+async function clicO(q){
+  if(P.busy)return;
+  const f=q("[data-of]");if(f){oF=f.dataset.of;oTag=oDel=null;redrawO(null,true);return}
+  const t=q("[data-ot]");if(t){P.tipo=P.tipo===t.dataset.ot?null:t.dataset.ot;redrawO("oTxt");return}
+  const es=q("[data-oe]");if(es){P.esito=P.esito===es.dataset.oe?null:es.dataset.oe;redrawO("oTxt");return}
+  if(q("[data-onew]")){P.nuovo="";redrawO("oNome");return}
+  if(q("[data-onno]")){P.nuovo=null;redrawO("oTxt");return}
+  if(q("[data-onok]")){await okTipo();return}
+  const tg=q("[data-otag]");if(tg){oTag=oTag===tg.dataset.otag?null:tg.dataset.otag;redrawO();return}
+  const s=q("[data-oset]");if(s){const id=oTag,tipo=s.dataset.oset||null,{data,error}=await sb.from(TABO).update({tipo}).eq("id",id).select().single();if(error||!data){toast("Tipo non salvato: "+((error&&error.message)||"scheda non trovata"));return}O=sortO(O.map(x=>x.id===id?rowToO(data):x));if(P.edit===id||P.salvato===id){P.tipo=tipo;if(P.base)P.base.tipo=tipo}oTag=null;redrawO();return}
+  const mk=q("[data-ormk]");if(mk){P.drop.push(mk.dataset.ormk);redrawO("oTxt");return}
+  const mp=q("[data-ormp]");if(mp){URL.revokeObjectURL(P.pending.splice(+mp.dataset.ormp,1)[0].url);redrawO("oTxt");return}
+  if(q("#oInvia")){await inviaO();return}
+  if(q("#oAnnulla")){resetP();redrawO();return}
+  const e=q("[data-oedit]");if(e){const id=e.dataset.oedit;if(O.some(x=>x.id===id)){if(P.salvato||P.pending.length||P.drop.length||diverso(P,...CAMPI)){toast("Prima "+(P.edit||P.salvato?"salva o annulla":"invia o svuota")+" quello che stai scrivendo.");return}const p=P;p.busy=true;let o;try{o=await leggiO(id)}finally{sblocca(p)}if(!o)return;const i=O.findIndex(x=>x.id===id);if(i>=0)O[i]=o;sortO(O);
+    const inc=P.pending.splice(0);resetP();P.pending=inc;Object.assign(P,{edit:o.id,txt:o.txt,tipo:o.tipo,esito:o.max!=null?null:o.esito,max:fmtRR(o.max),ora:o.ora,fine:o.fine,d:o.d});P.base=foto0(P);redrawO("oTxt")}return}
+  const d=q("[data-odel]");if(d){const id=d.dataset.odel;if(oDel!==id){oDel=id;oDelT=Date.now();redrawO();return}if(Date.now()-oDelT<500)return;const o=O.find(x=>x.id===id);if(o&&await delO(o)){oDel=null;if(P.edit===id||P.salvato===id)resetP();toast("Eliminata.");redrawO()}return}
+  if(q("[data-ed]")){ed={base:tipiG().map(v=>v.k),tipi:tipiG().map(v=>({...v})),punti:(G?G.punti:[]).join("\n")};redrawO();return}
+  if(q("[data-edno]")){ed=null;redrawO();return}
+  const x=q("[data-edx]");if(x){ed.tipi.splice(+x.dataset.edx,1);redrawO();return}
+  if(q("[data-edok]")){if(errO){toast("La raccolta non si legge: ricarica la pagina.");return}if(ed.tipi.some(v=>!v.t.trim())){toast("Un tipo è senza nome.");return}if(!await leggiG())return;tipiG().forEach(v=>{if((!ed.base.includes(v.k)||O.some(o=>o.tipo===v.k))&&!ed.tipi.some(x=>x.k===v.k))ed.tipi.push({...v})});ed.tipi.sort((a,b)=>a.k<b.k?-1:1);const g={...(G||{nome:"Entrata"}),tipi:ed.tipi.map(v=>({k:v.k,t:v.t.trim()})),punti:ed.punti.split("\n").map(r=>r.trim()).filter(Boolean)};if(await saveG(g)){ed=null;if(P.tipo&&!nomeK(P.tipo))P.tipo=null;toast("Salvato.");redrawO()}}
+}
+async function okTipo(){if(P.busy||P.nuovo==null)return;const p=P;p.busy=true;let k;try{k=await nuovoTipo(p.nuovo)}finally{sblocca(p)}if(k){if(ed&&!ed.tipi.some(v=>v.k===k))ed.tipi.push({k,t:nomeK(k)});P.nuovo=null;P.tipo=k;redrawO("oTxt")}}
 
 /* ===== VISTE ===== */
 function header(){$("hdDate").textContent=GG[today.getDay()]+" "+pad(today.getDate())+"."+pad(today.getMonth()+1)+" · "+(today.getHours()<12?"mattina":today.getHours()<18?"pomeriggio":"sera")}
@@ -166,7 +280,7 @@ function vCal(){
 
 /* ===== ORA E SESSIONI (ora italiana) ===== */
 /* giorno nuovo con la pagina rimasta aperta (Lore, 2026-11-23): "oggi" si ricalcola; chi era su oggi passa al giorno nuovo, salvo una nota a metà */
-function nuovoGiorno(){const d=new Date(),k=dk(d);today=d;if(k===TK)return false;const v=TK;TK=k;
+function nuovoGiorno(){const d=new Date(),k=dk(d);today=d;if(k===TK)return false;const v=TK;TK=k;if(P.d===v&&!P.edit&&!P.salvato)P.d=k;
   const bozza=C.edit||C.txt||C.pending.length||C.busy;if(sesD===v&&!bozza)sesD=k;if(calSel===v)calSel=k;return true}
 function tickClock(){if(nuovoGiorno()&&USER)route();const el=$("clk");if(!el)return;const d=new Date();el.textContent=pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds());
   const h=d.getHours()+d.getMinutes()/60;const st=sessState(h);const open=st.filter(x=>x.on&&!x.n.startsWith("La mia")).map(x=>x.n);const mine=st.filter(x=>x.on&&x.n.startsWith("La mia")).map(x=>x.n);
@@ -278,7 +392,7 @@ function renderSheet(){
   <aside>${summary}<div class="acts"><button type="button" class="cta" id="saveSheet">${M==="new"?"Salva · trade aperto":M==="close"?"Salva e chiudi il trade":"Salva le modifiche"}</button>${M==="close"?`<button type="button" class="cta ghost" data-editopen="${F.id}">Modifica i dati di entrata</button>`:""}${M==="edit"&&!F.open?`<button type="button" class="cta ghost" id="reopen">Riapri il trade</button>`:""}<button type="button" class="cta ghost" id="cancelSheet2">Annulla</button>${M!=="new"?(F.confirmDel?`<button type="button" class="cta ghost danger" id="delYes">Sì, elimina per sempre</button>`:`<button type="button" class="cta ghost" id="delAsk" style="color:var(--dim)">Elimina il trade</button>`):`<div class="note" style="text-align:center;margin:0">l'esito lo metti quando chiude</div>`}</div></aside>`;
   $("sheet").hidden=false;hydrateImgs();
 }
-function closeSheet(){F&&F.pending.forEach(b=>URL.revokeObjectURL(b.url));$("sheet").hidden=true;F=null;if(location.hash==="#nuovo")history.replaceState(null,"","#sessione")}
+function closeSheet(){if(saving){toast("Sto salvando: un attimo.");return}F&&F.pending.forEach(b=>URL.revokeObjectURL(b.url));$("sheet").hidden=true;F=null;if(location.hash==="#nuovo")history.replaceState(null,"","#sessione")}
 function addPending(file){if(!F||!/^image\//.test(file.type))return;F.pending.push({blob:file,url:URL.createObjectURL(file)});renderSheet()}
 async function commitSheet(){
   if(saving)return;const M=F.mode;
@@ -287,22 +401,28 @@ async function commitSheet(){
   if(Number.isNaN(F.rr)||(F.pos&&Number.isNaN(F.pos.rr1))){toast("RR non valido: scrivilo tipo 1:2.");return}
   if(F.pos&&!(num(F.pos.r1)&&num(F.risk)&&F.pos.r1>0&&F.pos.r1<F.risk)){toast("Il rischio della posizione 1 deve stare tra 0 e il totale.");return}
   if((M==="close"||(M==="edit"&&!F.open))&&(F.res==null||isNaN(F.res))){toast("Manca l'esito: TP, SL, pareggio o chiusa a mano (con la %).");return}
-  saving=true;$("saveSheet").classList.add("busy");
-  const t={...F};delete t.mode;delete t.pending;delete t.drop;delete t.confirmDel;delete t.rrTxt;delete t.out;
-  if(M==="close"){t.open=false;if(t.r==null)t.r=rDaEsito(t.res,t.risk);if(t.r==null)t.r=t.res>0?2:-1;if(t.piano==null)t.piano=true}
-  if(M==="edit"&&F.reopen){t.open=true}
-  if(F.drop.length)t.imgs=t.imgs.filter(p=>!F.drop.includes(p));
-  let saved=await saveT(t);
-  if(saved&&F.drop.length)await sb.storage.from(BUCKET).remove(F.drop);
-  if(saved&&F.pending.length){const paths=[];for(let i=0;i<F.pending.length;i++){const p=await uploadImg(saved.id,F.pending[i].blob,i);if(p)paths.push(p)}if(paths.length){saved=await saveT({...saved,imgs:[...saved.imgs,...paths]})}}
+  /* ordine: riga (se è nuova) → screenshot → riga con gli screenshot → via i file tolti. Se qualcosa non riesce la scheda resta aperta,
+     con l'id già salvato (niente doppioni) e gli screenshot mancanti ancora lì; un file vecchio si cancella solo a riga scritta */
+  const f=F;saving=true;$("saveSheet").classList.add("busy");
+  const componi=()=>{const t={...f};delete t.mode;delete t.pending;delete t.drop;delete t.confirmDel;delete t.rrTxt;delete t.out;
+    if(M==="close"){t.open=false;if(t.r==null)t.r=rDaEsito(t.res,t.risk);if(t.r==null)t.r=t.res>0?2:-1;if(t.piano==null)t.piano=true}
+    if(M==="edit"&&f.reopen)t.open=true;
+    t.imgs=t.imgs.filter(p=>!f.drop.includes(p));return t};
+  const resta=()=>{saving=false;if(F===f)renderSheet()};
+  let saved=null,su=0;
+  if(String(f.id).startsWith("n")){saved=await saveT(componi());if(!saved){resta();return}f.id=saved.id}
+  const falliti=[];for(let i=0;i<f.pending.length;i++){const b=f.pending[i],p=await uploadImg(f.id,b.blob,i);if(p){f.imgs.push(p);URL.revokeObjectURL(b.url);su++}else falliti.push(b)}
+  f.pending=falliti;
+  if(!saved||su){saved=await saveT(componi());if(!saved){resta();return}}
+  if(f.drop.length){await sb.storage.from(BUCKET).remove(f.drop);f.imgs=f.imgs.filter(p=>!f.drop.includes(p));f.drop=[]}
+  if(falliti.length){route();resta();toast("Trade salvato, ma "+falliti.length+" screenshot non sono entrati: premi di nuovo Salva per riprovare.");return}
   saving=false;
-  if(!saved){$("saveSheet").classList.remove("busy");return}
   calSel=saved.d;toast(M==="new"?"Trade salvato, aperto. Lo chiudi quando chiude.":M==="close"?"Trade chiuso: "+pct(saved.res)+".":"Modifiche salvate.");
-  closeSheet();route();
+  if(F===f)closeSheet();route();
 }
 
-const VIEWS={sessione:vSess,calendario:vCal,trade:vTrades,statistiche:vStats};
-function route(){if(!USER)return;header();const v=(location.hash||"#sessione").slice(1);if(v==="nuovo"&&!F)openNew(TK);const fn=VIEWS[v]||vSess;$("view").innerHTML=fn();document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.dataset.v===(VIEWS[v]?v:"sessione")));window.scrollTo(0,0);tickClock();hydrateImgs()}
+const VIEWS={sessione:vSess,calendario:vCal,trade:vTrades,trigger:vTrig,statistiche:vStats};
+function route(){if(!USER)return;header();const v=(location.hash||"#sessione").slice(1);if(v==="nuovo"&&!F)openNew(TK);const fn=VIEWS[v]||vSess;$("view").innerHTML=fn();document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.dataset.v===(VIEWS[v]?v:"sessione")));window.scrollTo(0,0);tickClock();hydrateImgs();if(inTrig()&&O.length)inFondo()}
 async function esporta(){const da=spostaGiorno(TK,-30);const paths=[...N,...T].filter(x=>x.s===stS&&x.d>=da).flatMap(x=>x.imgs||[]);const url={};
   if(paths.length){const {data,error}=await sb.storage.from(BUCKET).createSignedUrls(paths,3650*86400);if(error||!data){toast("Non riesco a preparare i link alle immagini: riprova tra poco.");return}(data||[]).forEach(r=>{if(r&&r.signedUrl)url[r.path]=r.signedUrl});}const mancano=paths.filter(p=>!url[p]).length;
   const md=esportaMd(N,T,stS,da,TK,url);const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([md],{type:"text/markdown"}));a.download="diario-"+(stS==="xau"?"xauusd":"forex")+"-"+TK+".md";document.body.appendChild(a);a.click();a.remove();window.__ultimoExport=md;toast(mancano?"Scaricato, ma "+mancano+" immagini sono senza link.":"Scaricato: passalo a Sara.")}
@@ -321,6 +441,7 @@ document.addEventListener("click",async e=>{
   const tr=q("[data-open]");if(tr){openNew(null,tr.dataset.open);return}
   const big0=q("[data-big]");if(big0){e.preventDefault();const u=await urlFor(big0.dataset.big);if(u)window.open(u,"_blank");return}
   const cal=q("[data-cal]");if(cal){calSel=cal.dataset.cal;sesD=calSel;resetC();location.hash="#sessione";return}
+  if(inTrig()&&!F&&q("#view button")){await clicO(q);return}
   if(inSess()&&!F&&C.busy&&q("#view button"))return;
   if(inSess()&&!F){
    const pc=q("[data-pc]");if(pc){setC(pc.dataset.pc);redraw();return}
@@ -366,20 +487,20 @@ document.addEventListener("click",async e=>{
   if(q("#cancelSheet")||q("#cancelSheet2")||e.target.id==="sheet"){closeSheet();return}
   if(q("#saveSheet")){await commitSheet();return}
 });
-document.addEventListener("change",e=>{if(e.target.id==="fileIn"&&F){[...e.target.files].forEach(addPending)}if(e.target.id==="newPair"&&e.target.isConnected){nuovaCoppia(e.target);return}if(e.target.id==="sesDate"&&e.target.value){sesD=e.target.value;resetC();redraw()}});
-document.addEventListener("input",e=>{const g=e.target;if(g.id==="cTxt"){C.txt=g.value;return}if(g.hasAttribute("data-cora")){C.ora=g.value;return}if(g.hasAttribute("data-cdata")){if(g.value)C.d=g.value;return}if(g.hasAttribute("data-crisk")){C.risk=g.value===""?null:+g.value;return}if(g.hasAttribute("data-crr")){C.rrTxt=g.value;return}
+document.addEventListener("change",e=>{if(e.target.id==="oData"){if(e.target.value){P.d=e.target.value}return}if(e.target.id==="fileIn"&&F){[...e.target.files].forEach(addPending)}if(e.target.id==="newPair"&&e.target.isConnected){nuovaCoppia(e.target);return}if(e.target.id==="sesDate"&&e.target.value){sesD=e.target.value;resetC();redraw()}});
+document.addEventListener("input",e=>{const g=e.target;if(g.id==="oTxt"){P.txt=g.value;return}if(g.id==="oOra"){P.ora=g.value;return}if(g.id==="oFine"){P.fine=g.value;return}if(g.id==="oMax"){P.max=g.value;document.querySelectorAll("[data-oe]").forEach(b=>b.classList.toggle("on",(P.esito||daMax(P.max))===b.dataset.oe));return}if(g.id==="oNome"){P.nuovo=g.value;return}if(g.id==="edP"){ed.punti=g.value;return}if(g.dataset.edt!=null){ed.tipi[+g.dataset.edt].t=g.value;return}if(g.id==="cTxt"){C.txt=g.value;return}if(g.hasAttribute("data-cora")){C.ora=g.value;return}if(g.hasAttribute("data-cdata")){if(g.value)C.d=g.value;return}if(g.hasAttribute("data-crisk")){C.risk=g.value===""?null:+g.value;return}if(g.hasAttribute("data-crr")){C.rrTxt=g.value;return}
   if(!F)return;const f=e.target.dataset.ff;if(!f)return;const v=e.target.value;if(f==="res"||f==="r"||f==="risk")F[f]=v===""?null:+v;else F[f]=v;if(f==="rrTxt")F.rr=parseRR(v);if(f==="res"&&!F.pos)F.r=rDaEsito(F.res,F.risk);if(F.pos){if(f==="p1r"){F.pos.r1=v===""?null:+v;F.pos.r1Man=true}if(f==="p1rr"){F.pos.rr1Txt=v;F.pos.rr1=parseRR(v)}if(f==="p1res")F.pos.res1=v===""?null:+v;if(f==="p2res")F.pos.res2=v===""?null:+v;if(f==="risk"&&!F.pos.r1Man)F.pos.r1=meta(F.risk);ricalcola()}
   else if((f==="risk"||f==="rrTxt")&&F.out&&F.out!=="altro"){const x=esitoDa(F.out,F.risk,num(F.rr)?F.rr:null);if(x){F.res=x.res;F.r=x.r}else{F.res=null;F.r=null}}if(f==="risk"&&!F.pos&&F.out==="altro")F.r=rDaEsito(F.res,F.risk);if(f==="ora"){const o=parseOra(v);if(o){const [h,m]=o.split(":").map(Number);F.ses=sessFor(h+m/60)}}if(f==="less"||f==="why")return;const sel=document.activeElement,id=sel&&sel.dataset.ff;renderSheet();if(id){const el=document.querySelector(`[data-ff="${id}"]`);if(el){el.focus();if(el.type==="text"||el.type==="number")try{el.setSelectionRange(el.value.length,el.value.length)}catch(x){}}}});
 function nuovaCoppia(g){const c=normCoppia(g.value);if(c.length<3){if(g.value.trim())toast("Coppia non valida: scrivila tipo EURUSD.");return}setC(c);redraw(true)}
-document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="newPair"){e.preventDefault();nuovaCoppia(e.target);return}if(e.key==="Escape"){closeSheet();$("pop").hidden=true}if(e.key==="Enter"&&(e.metaKey||e.ctrlKey)&&e.target.id==="cTxt"){e.preventDefault();inviaC()}});
-document.addEventListener("paste",e=>{if(!F&&inSess()){const it=[...(e.clipboardData?.items||[])].filter(i=>i.kind==="file"&&/^image\//.test(i.type));if(it.length){e.preventDefault();it.forEach(i=>addC(i.getAsFile()))}return}
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="oNome"){e.preventDefault();okTipo();return}if(e.key==="Enter"&&(e.metaKey||e.ctrlKey)&&e.target.id==="oTxt"){e.preventDefault();inviaO();return}if(e.key==="Enter"&&e.target.id==="newPair"){e.preventDefault();nuovaCoppia(e.target);return}if(e.key==="Escape"){closeSheet();$("pop").hidden=true}if(e.key==="Enter"&&(e.metaKey||e.ctrlKey)&&e.target.id==="cTxt"){e.preventDefault();inviaC()}});
+document.addEventListener("paste",e=>{if(!F&&(inSess()||inTrig())){const it=[...(e.clipboardData?.items||[])].filter(i=>i.kind==="file"&&/^image\//.test(i.type));if(it.length){e.preventDefault();it.forEach(i=>(inTrig()?addP:addC)(i.getAsFile()))}return}
   if(!F||F.mode==="close")return;const items=[...(e.clipboardData?.items||[])].filter(i=>i.kind==="file"&&/^image\//.test(i.type));if(items.length){e.preventDefault();items.forEach(i=>addPending(i.getAsFile()));toast("Screenshot aggiunto.")}});
-document.addEventListener("dragover",e=>{if(F||inSess()){e.preventDefault()}});
-document.addEventListener("drop",e=>{if(!F&&inSess()){e.preventDefault();[...(e.dataTransfer?.files||[])].forEach(addC);return}if(!F)return;e.preventDefault();[...(e.dataTransfer?.files||[])].forEach(addPending)});
+document.addEventListener("dragover",e=>{if(F||inSess()||inTrig()){e.preventDefault()}});
+document.addEventListener("drop",e=>{if(!F&&(inSess()||inTrig())){e.preventDefault();[...(e.dataTransfer?.files||[])].forEach(inTrig()?addP:addC);return}if(!F)return;e.preventDefault();[...(e.dataTransfer?.files||[])].forEach(addPending)});
 window.addEventListener("hashchange",route);
 
 /* ===== LOGIN ===== */
-function showLogin(msg){USER=null;T=[];$("app").hidden=true;$("login").hidden=false;$("loginErr").textContent=msg||"";$("sheet").hidden=true;$("pop").hidden=true}
+function showLogin(msg){USER=null;T=[];O=[];G=null;ed=null;coda=[];resetP();$("app").hidden=true;$("login").hidden=false;$("loginErr").textContent=msg||"";$("sheet").hidden=true;$("pop").hidden=true}
 async function enter(session){USER=session.user;$("login").hidden=true;$("app").hidden=false;$("view").innerHTML=`<div class="empty">Leggo l'archivio…</div>`;if(await loadAll())route();else $("view").innerHTML=`<div class="empty"><b>Archivio non raggiungibile.</b>${esc(syncMsg)}. Ricarica tra un minuto.</div>`}
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();const b=$("loginBtn");b.classList.add("busy");$("loginErr").textContent="";const {error}=await sb.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});b.classList.remove("busy");if(error)$("loginErr").textContent=/invalid/i.test(error.message)?"Mail o password sbagliate.":error.message});
 if(!sb){showLogin("Manca config.js: l'app non sa a quale archivio collegarsi.")}
